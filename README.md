@@ -26,15 +26,16 @@ Touch controls are available on devices with coarse pointers; landscape orientat
 
 ## Chapter One
 
-- Eight connected areas, including the new Moss & Mallow herbalist and Button & Thread tailor interiors.
+- Thirteen connected areas, including the Iron & Ash smithy, the Lantern & Larch roadside tavern, and three trails beyond the original witch quest.
 - Four cottages and six businesses around a freely explorable square, surrounded by a moat with a bridge.
 - Press **H** beside the fountain to meet a hooded stranger and receive a burger. Tell Bram about it at the tavern. The gift can only be collected once.
 - Buy food from Bram, remedies from Mallow, and wearable scarves from Tilda. Start with 18 coins and collect 4 more from each defeated wolf. Food heals between battles; scarves change Yips’s appearance. Open the pack with **I**.
 - A winding forest journey with eight wolves, rest lanterns, signs, side clearings, original dialogue, and environmental details. Designed for roughly 15–20 minutes on a first playthrough; individual times vary.
 - Yips has **25 HP** and deals **3 damage** per sword strike. Wolves have **15 HP** and make four telegraphed scratch attempts before each attack opening. The witch has **30 HP**; each potion warns for **five seconds** and deals **5 damage** if it catches you.
 - Each speaking character has its own synthesized voice. There are no external art, font, sound, or runtime dependencies.
-- Maps share the exact geometry used for movement and collisions. Fast travel stays locked through the quest, opens after the witch, and remains available in free play.
-- Return to Bram for **one emerald**. Completing the chapter unlocks free play. The quest and reward cannot be repeated on the same save.
+- Maps share the exact geometry used for movement and collisions. Fast travel stays locked through the quest, opens for the return to Bram and the smithy lead, and returns in free play.
+- Return to Bram for **one emerald**. Follow his lead to Iron & Ash, stay overnight on Needle Run, face Clicky on Coppercoil Trail, and find Paper Man beyond Paper Hollow.
+- Defeating Paper Man completes the chapter and unlocks free play. Saves that finished the original chapter resume at the smithy lead with their emerald and inventory.
 
 Progress is stored locally in this browser, not in an online account. Clearing browser storage or using another browser starts a separate save. Rest lanterns restore health, and defeat offers a full-health retry of the encounter.
 

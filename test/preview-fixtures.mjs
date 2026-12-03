@@ -13,6 +13,6 @@ http.createServer((req,res)=>{const url=new URL(req.url,'http://localhost');cons
  if(fixture==='wolf'){const w=AREAS.forest.interactables.find(x=>x.kind==='wolf');s.x=w.x;s.y=w.y+35;}
  if(fixture==='witch'){s.area='den';s.x=350;s.y=220;s.stage='witch';s.wolves=[...allQuestWolves];}
  if(fixture==='reward'){s.area='tavern';s.x=350;s.y=245;s.stage='return';s.wolves=[...allQuestWolves];}
- if(fixture==='freeplay'){s.completed=true;s.stage='done';s.emeralds=1;s.wolves=[...allQuestWolves];s.area='town';}
+ if(fixture==='freeplay'){s.completed=true;s.paperDefeated=true;s.stage='done';s.emeralds=1;s.wolves=[...allQuestWolves];s.area='town';}
  data=buffer.toString().replace('<script type="module"',`<script>localStorage.setItem('bone-knight.yips.v1',${JSON.stringify(JSON.stringify(s))})</script><script type="module"`);
  }res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});res.end(data);});}).listen(4174,'127.0.0.1',()=>console.log('Isolated QA: http://127.0.0.1:4174/?fixture=wolf'));

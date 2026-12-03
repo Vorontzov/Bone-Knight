@@ -330,7 +330,108 @@ function makeShop(id,label,speaker,subtitle,doorX){
 }
 const herbalist=makeShop('herbalist','Moss & Mallow','Mallow','Herbs, warm flasks, and good advice',262.5);
 const tailor=makeShop('tailor','Button & Thread','Tilda','Fine stitches for very small adventures',1137.5);
-export const AREAS = { town, tavern, herbalist, tailor, forest, deepwood, clearing, den };
+const smith = area('smith', 'Iron & Ash', 480, 350, { x: 240, y: 290 }, {
+  subtitle: 'The forge has gone cold', biome: 'interior', interior: true,
+  paths: [rect(40, 62, 400, 252, 'wood')],
+  walls: [rect(0, 0, 480, 60), rect(0, 0, 35, 350), rect(445, 0, 35, 350), rect(0, 320, 480, 30)],
+  props: [
+    { type: 'anvil', x: 142, y: 165 }, { type: 'shelf', x: 374, y: 106 },
+    { type: 'barrel', x: 83, y: 250 }, { type: 'lantern', x: 404, y: 215 },
+  ],
+  interactables: [
+    { id: 'smith-visitor', kind: 'quest', stage: 'smith', x: 240, y: 145, sprite: 'smithVisitor', label: 'Talk to ???' },
+    exit('smith-exit', 240, 307, 'Leave Iron & Ash', 'town', 515, 720),
+  ],
+});
+town.interactables.push({
+  id: 'smith-door', kind: 'door', ...town.buildings.find(b => b.id === 'smith').door,
+  label: 'Enter Iron & Ash', toArea: 'smith', ...arrival(smith),
+});
+town.interactables.find(n => n.id === 'smith-npc').beforeSmith = true;
+
+function arrival(a) {
+  return { toX: a.spawn.x, toY: a.spawn.y };
+}
+
+function pineTrail(id, label, subtitle, route, seed) {
+  const a = area(id, label, 3200, 2250, route[0], {
+    subtitle, biome: 'forest', restrictedToPaths: true,
+    paths: route.slice(1).map((p, i) => pathBetween(route[i], p, 150)),
+  });
+  const rng = random(seed);
+  for (let y = 55; y < a.height - 20; y += 68) {
+    for (let x = 40; x < a.width - 25; x += 65) {
+      const tx = x + Math.round(rng() * 24), ty = y + Math.round(rng() * 23);
+      if (a.paths.some(p => inside(p, tx, ty, 28))) continue;
+      a.trees.push({ x: tx, y: ty, seed: Math.floor(rng() * 10000) });
+    }
+  }
+  for (const [i, p] of route.entries()) {
+    a.props.push({ type: 'lantern', x: p.x + 42, y: p.y - 46, blue: i % 3 === 0 });
+  }
+  return a;
+}
+
+const needleRun = pineTrail('needleRun', 'Needle Run', 'A narrow road through the pines', [
+  { x: 240, y: 1940 }, { x: 1960, y: 1940 }, { x: 1960, y: 1460 },
+  { x: 2720, y: 1460 }, { x: 2720, y: 800 }, { x: 2040, y: 800 },
+], 148);
+const lodge = area('lodge', 'The Lantern & Larch', 640, 480, { x: 320, y: 395 }, {
+  subtitle: 'A bed for travelers between the pines', biome: 'interior', interior: true,
+  paths: [rect(38, 60, 564, 385, 'wood')],
+  walls: [rect(0, 0, 640, 60), rect(0, 0, 32, 480), rect(608, 0, 32, 480), rect(0, 448, 640, 32)],
+});
+lodge.props = [
+  { type: 'shelf', x: 106, y: 125 }, { type: 'bed', x: 518, y: 158 },
+  { type: 'table', x: 142, y: 297 }, { type: 'candle', x: 142, y: 281 },
+  { type: 'rug', x: 320, y: 357, w: 170, h: 120 }, { type: 'lantern', x: 557, y: 237 },
+];
+lodge.interactables = [
+  { id: 'alder', kind: 'quest', x: 320, y: 168, sprite: 'innkeeper', label: 'Talk to Alder', lines: [
+    line('Alder', 'There is always a bed here for a traveler. Even one without eyelids.'),
+  ] },
+  { id: 'lodge-bed', kind: 'quest', x: 518, y: 183, label: 'Stay the night' },
+  exit('lodge-exit', 320, 425, 'Go outside', 'needleRun', 2040, 843),
+];
+needleRun.buildings.push({ x: 1898, y: 573, w: 284, h: 167, label: 'LANTERN & LARCH', style: 'tavern' });
+needleRun.trees = needleRun.trees.filter(t => !inside(needleRun.buildings[0], t.x, t.y, 40));
+needleRun.interactables.push(
+  exit('needle-forest', 240, 1972, 'Return to Pine Forest', 'forest', 510, 2200),
+  { id: 'lodge-door', kind: 'door', x: 2040, y: 774, label: 'Enter the roadside tavern', toArea: 'lodge', ...arrival(lodge) },
+  inspect('needle-paper', 1950, 1660, 'Inspect a scrap caught in a branch', 'There is half a drawing here. I hope the other half is something friendlier.'),
+  exit('needle-clicky', 2002, 800, 'Follow the trail beyond the tavern', 'clickyTrail', 245, 1910),
+);
+forest.props.push({ type: 'sign', x: 580, y: 2155, text: 'NEEDLE RUN' });
+forest.interactables.push({ ...exit('forest-needle', 580, 2200, 'Take the Needle Run trail', 'needleRun', 240, 1940), stage: 'inn' });
+
+const clickyTrail = pineTrail('clickyTrail', 'Coppercoil Trail', 'Four clicks in the brush', [
+  { x: 245, y: 1910 }, { x: 2780, y: 1910 }, { x: 2780, y: 1510 },
+  { x: 450, y: 1510 }, { x: 450, y: 1080 }, { x: 2660, y: 1080 },
+  { x: 2660, y: 620 }, { x: 620, y: 620 },
+], 419);
+clickyTrail.interactables.push(
+  exit('clicky-needle', 245, 1940, 'Return to the tavern trail', 'needleRun', 2068, 800),
+  inspect('coil-key', 1200, 1910, 'Look at the prints', 'A long wavy track, and four neat little dents in the mud.'),
+  rest('coil-rest', 2615, 1080),
+  { id: 'clicky', kind: 'quest', stage: 'clicky', x: 1420, y: 620, sprite: 'clicky', label: 'Approach Clicky' },
+  exit('clicky-paper', 620, 620, 'Cross into Paper Hollow', 'paperTrail', 2750, 1900),
+);
+
+const paperTrail = pineTrail('paperTrail', 'Paper Hollow', 'Folded scraps flutter between the branches', [
+  { x: 2750, y: 1900 }, { x: 510, y: 1900 }, { x: 510, y: 1480 },
+  { x: 2650, y: 1480 }, { x: 2650, y: 1050 }, { x: 550, y: 1050 },
+  { x: 550, y: 560 }, { x: 2700, y: 560 },
+], 831);
+paperTrail.interactables.push(
+  exit('paper-clicky', 2750, 1930, 'Return to Coppercoil Trail', 'clickyTrail', 670, 620),
+  { id: 'trail-bram', kind: 'quest', stage: 'directions', x: 1480, y: 1900, sprite: 'keeper', label: 'Talk to Bram' },
+  inspect('paper-planes', 520, 1510, 'Inspect the paper planes', 'All the planes are folded exactly the same way. All of them point farther into the hollow.'),
+  inspect('paper-note', 1710, 1050, 'Read the folded note', 'If you made it past the four keys, keep walking. I have been waiting. — P.'),
+  rest('paper-rest', 2380, 560),
+  { id: 'paperMan', kind: 'quest', x: 2670, y: 560, sprite: 'paperMan', label: 'Talk to Paper Man' },
+);
+
+export const AREAS = { town, tavern, herbalist, tailor, forest, deepwood, clearing, den, smith, needleRun, lodge, clickyTrail, paperTrail };
 export const allQuestWolves = Array.from({ length: 8 }, (_, i) => `wolf${i + 1}`);
 export const routeLength = forest.routeLength + deepwood.routeLength;
 export const getArea = id => AREAS[id] || AREAS.town;

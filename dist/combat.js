@@ -1,3 +1,5 @@
+import { BOSSES, bossWave, bossHazardHits, drawBossHazard } from './bosses.js?v=paper1';
+
 /** Bone Knight's deterministic, DOM-free dodge-and-strike battle engine. */
 export const PLAYER_MAX_HP = 25;
 export const SWORD_DAMAGE = 3;
@@ -17,10 +19,14 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const finite = v => Number.isFinite(v) ? v : 0;
 
 export class Battle {
-  constructor({ type = 'wolf', playerHp = PLAYER_MAX_HP, onFinish = () => {}, random = Math.random } = {}) {
-    if (type !== 'wolf' && type !== 'witch') throw new TypeError('Unknown battle creature: ' + type);
+  constructor({ type = 'wolf', playerHp = PLAYER_MAX_HP, onFinish = () => {}, onCue = () => {}, random = Math.random } = {}) {
+    if (type !== 'wolf' && type !== 'witch' && !Object.hasOwn(BOSSES, type)) throw new TypeError('Unknown battle creature: ' + type);
     this.type = type;
-    this.maxEnemyHp = type === 'wolf' ? WOLF_HP : WITCH_HP;
+    this.boss = BOSSES[type];
+    this.maxEnemyHp = this.boss?.hp ?? (type === 'wolf' ? WOLF_HP : WITCH_HP);
+    this.waveLength = this.boss?.waveLength ?? (type === 'wolf' ? WOLF_ATTEMPT_LENGTH : POTION_WAVE_LENGTH);
+    this.waveCount = this.boss ? this.boss.cues.length : (type === 'wolf' ? WOLF_SCRATCHES : WITCH_WAVES);
+    this.onCue = onCue;
     this.enemyHp = this.maxEnemyHp;
     this.playerHp = clamp(playerHp, 0, PLAYER_MAX_HP);
     this.onFinish = onFinish;
@@ -32,6 +38,7 @@ export class Battle {
     this.time = 0;
     this.invulnerability = 0;
     this.hitFlash = 0;
+    this.venom = 0;
     this.swordFlash = 0;
     this.hazards = [];
     this.particles = [];
@@ -55,6 +62,13 @@ export class Battle {
   }
 
   _spawnWave() {
+    if (this.boss) {
+      this.hazards = bossWave(this);
+      this.wavesSpawned++;
+      this._nextSpawn = this.wavesSpawned * this.waveLength;
+      this.onCue(this.type === 'clicky' ? 'key' : 'paper', this.wavesSpawned - 1);
+      return;
+    }
     if (this.type === 'wolf') {
       this.hazards.push({
         kind: 'scratch', x: this.player.x, y: this.player.y,
@@ -124,14 +138,33 @@ export class Battle {
     this.player.y = clamp(this.player.y + y * speed * dt, a.y + 10, a.y + a.h - 10);
     if(length>0&&Math.floor(this.time*30)!==Math.floor((this.time-dt)*30))this.trail.push({x:this.player.x,y:this.player.y,life:.18});
     this.defenseTime += dt;
+    if (this.venom > 0) {
+      this.venom = Math.max(0, this.venom - dt);
+      if (this.venom === 0) this._damage(1);
+      if (this.phase === 'lost') return;
+    }
 
     for (const hazard of this.hazards) {
       hazard.age += dt;
+      if (this.boss) {
+        if (bossHazardHits(a, hazard, this.player) && this._damage(this.boss.damage) && hazard.kind === 'fang') {
+          this.venom = 1.25;
+        }
+        if (this.phase === 'lost') return;
+        continue;
+      }
       if (!hazard.activated && hazard.age + 1e-8 >= hazard.warning) {
         hazard.activated = true;
         this.burst(hazard.x,hazard.y,hazard.kind==='scratch'?'#f0d5b2':'#ffc881',hazard.kind==='scratch'?8:18);
         if(hazard.kind==='potion')this.shake=.14;
         this.attempts++;
+      }
+      if (this.boss) {
+        if (bossHazardHits(a, hazard, this.player) && this._damage(this.boss.damage) && hazard.kind === 'fang') {
+          this.venom = 1.25;
+        }
+        if (this.phase === 'lost') return;
+        continue;
       }
       if (!hazard.activated || hazard.hit) continue;
       const activeAge = hazard.age - hazard.warning;
@@ -147,9 +180,8 @@ export class Battle {
       }
     }
     this.hazards = this.hazards.filter(h => h.age < h.life - 1e-8);
-    const count = this.type === 'wolf' ? WOLF_SCRATCHES : WITCH_WAVES;
-    if (this.wavesSpawned < count && this.defenseTime + 1e-8 >= this._nextSpawn) this._spawnWave();
-    const total = count * (this.type === 'wolf' ? WOLF_ATTEMPT_LENGTH : POTION_WAVE_LENGTH);
+    if (this.wavesSpawned < this.waveCount && this.defenseTime + 1e-8 >= this._nextSpawn) this._spawnWave();
+    const total = this.waveCount * this.waveLength;
     if (this.defenseTime + 1e-8 >= total && this.phase === 'dodge') {
       this.phase = 'attack';
       this.hazards = [];
@@ -191,8 +223,13 @@ export class Battle {
 
   get status() {
     if (this.phase === 'attack') return 'Your opening. Make it count.';
-    if (this.phase === 'won') return this.type === 'wolf' ? 'The path is clear.' : 'The witch has fallen.';
-    if (this.phase === 'lost') return 'Even small knights can try again.';
+    if (this.phase === 'won') {
+      if (this.type === 'paperMan') return 'Heh. I knew you were strong.';
+      return this.type === 'witch' ? 'The witch has fallen.' : 'The path is clear.';
+    }
+    if (this.phase === 'lost') return this.type === 'paperMan' ? 'Thought you were stronger.' : 'Even small knights can try again.';
+    if (this.venom > 0) return 'VENOM: KEEP MOVING';
+    if (this.boss) return this.boss.cues[this.wavesSpawned - 1];
     return this.type === 'wolf'
       ? `Dodge the claw marks. ${Math.min(this.attempts, 4)} / 4 attempts`
       : `Bottles burst after 5 seconds. Wave ${this.wavesSpawned} / 3`;
@@ -218,14 +255,22 @@ export class Battle {
     ctx.fillRect(0, 204, 960, 2);
     const txt = (s, x, y, size = 2, color = cream, align = 'left') => art.pixelText(ctx, s, x, y, size, color, align);
     txt('BONE KNIGHT', 34, 26, 2, dim);
-    txt(witch ? 'THE WITCH OF PINEWOOD' : 'PINE FOREST WOLF', 34, 52, 3, cream);
+    txt(this.boss?.name ?? (witch ? 'THE WITCH OF PINEWOOD' : 'PINE FOREST WOLF'), 34, 52, 3, cream);
     txt('ENEMY HP', 734, 34, 2, dim);
     txt(`${this.enemyHp} / ${this.maxEnemyHp}`, 734, 58, 3, cream);
     ctx.fillStyle = '#38323b'; ctx.fillRect(734, 91, 190, 8);
     ctx.fillStyle = witch ? '#ba76b6' : '#d5a665';
     ctx.fillRect(734, 91, Math.round(190 * this.enemyHp / this.maxEnemyHp), 8);
     if (this.swordFlash > 0) ctx.globalAlpha = 0.45 + 0.55 * (Math.floor(this.swordFlash * 30) % 2);
-    art.drawSprite(ctx, this.type, 480, 207, { scale: witch ? 2.7 : 3, time, walking: false });
+    const key = this.type === 'clicky' && this.phase === 'dodge' && this.defenseTime % this.waveLength < .35
+      ? this.wavesSpawned - 1 : -1;
+    art.drawSprite(ctx, this.type, 480, 207, {
+      scale: witch ? 2.7 : 3, time, key,
+      laughing: this.type === 'paperMan' && this.phase === 'lost' && !this.reducedMotion,
+      sketching: this.type === 'paperMan' && this.hazards.some(h => h.kind === 'blast' && h.warning - h.age > .75 && h.warning - h.age < 1.3),
+      tornHead: this.type === 'paperMan' && this.phase === 'dodge' &&
+        this.wavesSpawned === 4 && this.defenseTime % this.waveLength >= .85,
+    });
     ctx.globalAlpha = 1;
     if (this.swordFlash > 0) {
       ctx.fillStyle = '#fff1a9';
@@ -247,10 +292,23 @@ export class Battle {
       ctx.fillStyle = gold; ctx.fillRect(x, y, 7, 7);
     }
 
+    for (const h of this.hazards) {
+      if (h.kind !== 'blast') continue;
+      const remaining = h.warning - h.age;
+      if (remaining > .22 && remaining < .75) {
+        const t = (.75 - remaining) / .53;
+        const x = 530 + (h.x - 530) * t, y = 148 + (h.y - 148) * t - Math.sin(t * Math.PI) * 48;
+        ctx.fillStyle = '#eee3c6';ctx.fillRect(x - 6, y - 9, 12, 18);
+        ctx.fillStyle = '#463a42';ctx.fillRect(x - 4, y - 3, 8, 3);ctx.fillRect(x - 1, y, 2, 5);
+      }
+    }
     ctx.save();
     ctx.beginPath(); ctx.rect(a.x, a.y, a.w, a.h); ctx.clip();
     for(const p of this.trail){ctx.globalAlpha=p.life*.8;art.drawSprite(ctx,'bone',p.x,p.y,{scale:1});}ctx.globalAlpha=1;
-    for (const h of this.hazards) drawHazard(ctx, h, time);
+    for (const h of this.hazards) {
+      if (this.boss) drawBossHazard(ctx, a, h);
+      else drawHazard(ctx, h, time);
+    }
     if (!(this.invulnerability > 0 && Math.floor(time * 14) % 2)) art.drawSprite(ctx, 'bone', this.player.x, this.player.y, {scale:1});
     ctx.restore();
 
@@ -265,7 +323,7 @@ export class Battle {
     txt('YIPS', 60, 476, 2, cream);
     txt(`${this.playerHp} / 25 HP`, 60, 499, 2, this.playerHp <= 8 ? '#ee8b7b' : gold);
     ctx.fillStyle = '#24363b'; ctx.fillRect(225, 481, 200, 12);
-    ctx.fillStyle = this.playerHp <= 8 ? '#d17469' : '#7cb59b';
+    ctx.fillStyle = this.venom > 0 ? '#a4be72' : this.playerHp <= 8 ? '#d17469' : '#7cb59b';
     ctx.fillRect(225, 481, 200 * this.playerHp / PLAYER_MAX_HP, 12);
     txt('LONGSWORD  /  3 DMG', 706, 484, 2, dim);
     txt('SHIFT: PRECISE MOVEMENT', 706, 509, 1, '#7c9796');
